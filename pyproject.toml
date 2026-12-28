@@ -1,0 +1,14 @@
+[project]
+name = "bart-compliance-rewriter"
+version = "1.0.0"
+description = "BART-large rewriter that turns advice-containing banking assistant responses into factual information"
+requires-python = ">=3.11"
+dependencies = [
+    "torch>=2.16",
+    "transformers>=5.27,<6",
+    "accelerate>=1.0",
+    "sentencepiece",
+]
+
+[tool.uv]
+package = false
