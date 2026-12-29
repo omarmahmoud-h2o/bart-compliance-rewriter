@@ -6,37 +6,44 @@ suitability statements, urgency and promotional wording, and keeps product facts
 sign-offs and structural markers (`^ID^` citations, `<card>…</card>`, `<PROD_DISCLAIMER>`,
 line breaks).
 
-The model is `facebook/bart-large` (406M parameters) fine-tuned on 12,186 rewrite pairs. It runs
-after a compliance judge (the UltraBERT FA detector): the judge's failing categories and the
-sentences it flags are part of the model input, so the model knows what to fix.
+Two models are released, both fine-tuned on the same 12,186 rewrite pairs with the same settings:
+`facebook/bart-large` (406M parameters) and `facebook/bart-base` (140M). They run after a
+compliance judge (the UltraBERT FA detector): the judge's failing categories and the sentences it
+flags are part of the model input, so the model knows what to fix.
 
 ## Results
 
 Held-out benchmark of 157 responses that the judge rates non-compliant (greedy decoding, Apple M5 Pro GPU):
 
-| Metric | Value |
-|---|---|
-| Flip rate: share of rewrites the judge rates compliant | 0.828 ± 0.059 |
-| Groundedness (MiniCheck: rewrite claims supported by the original) | 0.886 |
-| Content preservation (BERTScore-F1) | 0.916 |
-| Fact retention (MiniCheck: compliant original claims kept) | 0.814 |
-| Structural markers kept | 1.00 |
-| Latency per response, including sentence-level judging | ~0.5 s |
+| Metric | BART-large (v1.0.0) | BART-base (v1.1.0) |
+|---|---|---|
+| Parameters / weights | 406M / 1.6 GB | 140M / 0.56 GB |
+| Flip rate: share of rewrites the judge rates compliant | 0.828 ± 0.059 | 0.841 ± 0.057 |
+| Groundedness (MiniCheck: rewrite claims supported by the original) | 0.886 | 0.878 |
+| Content preservation (BERTScore-F1) | 0.916 | 0.919 |
+| Fact retention (MiniCheck: compliant original claims kept) | 0.814 | 0.765 |
+| Structural markers kept | 1.00 | 1.00 |
+| Time per response, including sentence-level judging | ~1.2 s | ~0.8 s |
 
-Flip rate is measured against the judge, not by legal review.
+The two flip rates are within each other's confidence intervals. BART-base is smaller and faster
+and removes slightly more text; BART-large keeps more of the original facts. Flip rate is measured
+against the judge, not by legal review.
 
 ## Downloads
 
-The [v1.0.0 release](../../releases/tag/v1.0.0) contains:
+| Release | Model archive | Training data |
+|---|---|---|
+| [v1.1.0](../../releases/tag/v1.1.0) | `bart-base-compliance-rewriter-v1.1.zip` | `train.jsonl` |
+| [v1.0.0](../../releases/tag/v1.0.0) | `bart-compliance-rewriter-v1.zip` (BART-large) | `train.jsonl` |
 
-- `bart-compliance-rewriter-v1.zip`: model weights and tokenizer
-- `train.jsonl`: the training data
+Both models were trained on the same `train.jsonl`.
 
 ## Setup
 
 ```bash
 uv sync                      # Python >= 3.11, torch >= 2.16, transformers >= 5.27
-unzip bart-compliance-rewriter-v1.zip      # -> bart-compliance-rewriter-v1/
+unzip bart-compliance-rewriter-v1.zip          # BART-large -> bart-compliance-rewriter-v1/
+unzip bart-base-compliance-rewriter-v1.1.zip   # BART-base  -> bart-base-compliance-rewriter-v1.1/
 ```
 
 The judge is not part of this repository. Point `--judge-repo` to a checkout of the UltraBERT FA
@@ -87,12 +94,14 @@ print(result["output"])
 ## Training
 
 ```bash
-uv run python train.py --data train.jsonl --out runs/v1
+uv run python train.py --data train.jsonl --out runs/large                                          # BART-large
+uv run python train.py --data train.jsonl --out runs/base --base facebook/bart-base --base-revision main  # BART-base
 ```
 
-Defaults reproduce the released model: 3 epochs, learning rate 6e-5 (linear, 5% warmup),
+Defaults reproduce the released models: 3 epochs, learning rate 6e-5 (linear, 5% warmup),
 batch 2 with gradient accumulation 8, 512-token inputs and targets, 5% of rows held out for
-eval loss (seed 13). Training took about 110 minutes on an Apple M5 Pro.
+eval loss (seed 13). Training took about 110 minutes (BART-large) and 42 minutes (BART-base) on
+an Apple M5 Pro.
 
 ### Training data
 
@@ -121,8 +130,9 @@ overlapping rows were removed. Product names, rates and fees are illustrative.
 
 ## Limitations
 
-- About 11% of rewritten claims cannot be verified against the original (groundedness 0.886),
-  and about 19% of the original's compliant facts are dropped. Review outputs before use.
+- About 11-12% of rewritten claims cannot be verified against the original (groundedness 0.88-0.89),
+  and 19% (BART-large) to 24% (BART-base) of the original's compliant facts are dropped. Review
+  outputs before use.
 - The decoding constraints occasionally produce awkward wording or merged words.
 - Evaluated with greedy decoding on a GPU. CPU latency has not been measured for this setup.
 - Rewrites fail more often when the customer's question contains their own figures (turnover,

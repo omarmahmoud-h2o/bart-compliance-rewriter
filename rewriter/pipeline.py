@@ -182,7 +182,9 @@ class Rewriter:
                 C.NoCopyFlagged([C.copy_ban(self.tok, f) for f in flagged]),
             ])
             stop = StoppingCriteriaList([C.LoopAndLengthStop(self.tok, limits, [j["stats"] for j in batch])])
-            out = self.model.generate(**enc, num_beams=1, do_sample=False, max_new_tokens=max(limits),
+            # Explicit settings: checkpoints can carry other defaults (bart-base: 4 beams, no_repeat_ngram_size 3).
+            out = self.model.generate(**enc, num_beams=1, do_sample=False, no_repeat_ngram_size=0,
+                                      early_stopping=False, max_new_tokens=max(limits),
                                       logits_processor=processors, stopping_criteria=stop,
                                       bad_words_ids=self.bad_words, eos_token_id=self.tok.eos_token_id)
             for j, text in zip(batch, self.tok.batch_decode(out, skip_special_tokens=True)):
