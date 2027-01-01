@@ -27,11 +27,13 @@ def main():
     ap.add_argument("-q", "--question", default="", help="customer question for --response (judge only)")
     ap.add_argument("--device", choices=["cuda", "mps", "cpu"])
     ap.add_argument("--batch-size", type=int, default=8)
+    ap.add_argument("--no-marks", action="store_true",
+                    help="failing categories only: no per-sentence judging, no marked sentences")
     a = ap.parse_args()
     if bool(a.csv) == bool(a.response):
         ap.error("give either --csv or --response")
 
-    rw = Rewriter(a.model, a.judge_repo, device=a.device, batch_size=a.batch_size)
+    rw = Rewriter(a.model, a.judge_repo, device=a.device, batch_size=a.batch_size, mark_sentences=not a.no_marks)
     if a.response:
         res = rw.rewrite([a.response], [a.question])[0]
         print(f"failing: {', '.join(res['failing']) or 'none'}\n\n{res['output']}")

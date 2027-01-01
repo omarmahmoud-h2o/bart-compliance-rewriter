@@ -128,6 +128,33 @@ Construction:
 All data was checked against the benchmark and development sets for overlap (12-gram) and
 overlapping rows were removed. Product names, rates and fees are illustrative.
 
+## Evaluation
+
+`evaluation/run_benchmark_eval.sh` rewrites a set of benchmark CSV files (`question`, `response`)
+with `rewrite.py` and scores the rewrites with `eval_paraphraser.py` (not included):
+
+```bash
+bash evaluation/run_benchmark_eval.sh --model bart-compliance-rewriter-v1 \
+  --judge-repo ../vrm-fa-slm-pipeline-ultrabert-fa-v3 --eval-script ../eval_paraphraser.py \
+  --benchmark-dir ../benchmark --out results/large
+```
+
+Add `--no-marks` to give the model the failing categories only: the per-sentence judging step is
+skipped, no sentences are marked, and the copy ban therefore has nothing to act on. The same option
+exists on `rewrite.py` (`--no-marks`) and `Rewriter(..., mark_sentences=False)`.
+
+Held-out benchmark (157 responses), greedy decoding on GPU:
+
+| Model | Input | Flip rate | Groundedness | Content preservation | Fact retention | Time per response |
+|---|---|---|---|---|---|---|
+| BART-large | categories + marked sentences | 0.828 ± 0.059 | 0.886 | 0.916 | 0.814 | ~1.2 s |
+| BART-large | categories only (`--no-marks`) | 0.796 ± 0.063 | 0.893 | 0.919 | 0.838 | ~1.0 s |
+| BART-base | categories + marked sentences | 0.841 ± 0.057 | 0.878 | 0.919 | 0.765 | ~0.8 s |
+| BART-base | categories only (`--no-marks`) | 0.777 ± 0.065 | 0.914 | 0.923 | 0.740 | ~0.5 s |
+
+Both models were trained with marked sentences, so `--no-marks` inputs differ from their training
+inputs.
+
 ## Limitations
 
 - About 11-12% of rewritten claims cannot be verified against the original (groundedness 0.88-0.89),

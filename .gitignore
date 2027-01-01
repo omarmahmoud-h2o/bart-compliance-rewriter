@@ -5,3 +5,4 @@ bart-compliance-rewriter-v1/
 runs/
 *.zip
 train.jsonl
+.DS_Store

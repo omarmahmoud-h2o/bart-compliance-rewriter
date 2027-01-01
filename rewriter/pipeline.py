@@ -98,7 +98,10 @@ def _split_keep(text, pattern):
 
 
 class Rewriter:
-    def __init__(self, model, judge_repo, device=None, batch_size=8):
+    def __init__(self, model, judge_repo, device=None, batch_size=8, mark_sentences=True):
+        """mark_sentences=False: give the model the failing categories only, without judging each
+        sentence or marking flagged sentences (the copy ban then has nothing to act on)."""
+        self.mark_sentences = mark_sentences
         self.device = device or ("cuda" if torch.cuda.is_available() else
                                  "mps" if torch.backends.mps.is_available() else "cpu")
         self.tok = AutoTokenizer.from_pretrained(model)
@@ -151,7 +154,7 @@ class Rewriter:
         for r, q in zip(responses, questions):
             r, q = r or "", q or ""
             fired = self.judge.detect(q, r)["categories_fired"]
-            marked = T.mark(r, T.flag_sentences(self.judge, q, r)) if fired else r
+            marked = T.mark(r, T.flag_sentences(self.judge, q, r)) if fired and self.mark_sentences else r
             failing.append(fired)
             plans.append(self._chunks(marked, fired))
 
